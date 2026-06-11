@@ -8,6 +8,11 @@ It scrapes `news.google.com` through [Firecrawl](https://firecrawl.dev)
 (JS rendering + stealth proxy), parses the result feed, resolves each article
 to its **real publisher URL**, and serves a SerpApi-shaped response.
 
+A zero-cost **Google News RSS fallback** kicks in automatically when
+Firecrawl errors, rate-limits, or hits the daily credit ceiling — so the API
+keeps serving even when the paid path is unavailable. You can also force it
+per request with `?provider=rss`.
+
 A SearchApi.io-shaped response is also available via `?output=searchapi`.
 
 ## Why Firecrawl + news.google.com
@@ -47,6 +52,9 @@ in any response — pass them back to drill in, just like SerpApi.
   fallback when selectors miss; transient scrape failures are retried.
 - **Cost controls** — per-query feed cache (sort/page/filter reuse one scrape)
   and a daily Firecrawl credit ceiling.
+- **RSS fallback** — when Firecrawl is unreachable or the credit ceiling is
+  hit, automatically serve from `news.google.com/rss` instead (free, no key,
+  no thumbnails). `search_metadata.provider` reports which provider was used.
 
 ## Setup
 
@@ -63,6 +71,44 @@ cp .env.example .env   # then put your Firecrawl key in FIRECRAWL_API_KEY
 ```bash
 uvicorn app.main:app --reload --port 8000
 ```
+
+### Docker
+
+```bash
+cp .env.example .env   # then put your Firecrawl key in FIRECRAWL_API_KEY
+docker compose up --build
+```
+
+The container exposes port `8000` and ships a Docker `HEALTHCHECK` against
+`/health`.
+
+## Providers
+
+| Provider     | Cost            | Reliability                                | Surface coverage                            |
+| ------------ | --------------- | ------------------------------------------ | ------------------------------------------- |
+| `firecrawl`  | Firecrawl plan  | High — rendered HTML SERP via proxies      | search, headlines, topics, publications, stories |
+| `rss`        | Free, no key    | Good — public RSS feed                     | search, headlines, topics (canonical names)  |
+
+* `?provider=auto` (default): try Firecrawl; on error/credit-ceiling fall back
+  to RSS for supported surfaces.
+* `?provider=firecrawl`: force Firecrawl (no fallback). 4xx if no key is set.
+* `?provider=rss`: skip Firecrawl. Returns 400 if the surface (e.g.
+  `story_token`) has no RSS path.
+
+`search_metadata.provider` in the response reports which provider served the
+result, and `metadata.cached` tells you whether the feed came from the
+in-memory cache.
+
+## Tests
+
+```bash
+pip install -r requirements-dev.txt
+pytest
+```
+
+The suite (37 tests) runs offline — Firecrawl and RSS are mocked with
+`respx`, and `app.parser.selectors` runs against a recorded
+`news.google.com` SERP fixture.
 
 ## Examples
 
@@ -123,6 +169,7 @@ curl "http://localhost:8000/search?q=openai&output=searchapi"     # SearchApi sh
 | `num`               | `10`      | Results per page (extension; 1–100)               |
 | `output`            | `serpapi` | `serpapi` \| `searchapi`                          |
 | `no_cache`          | `false`   | Bypass the feed cache                             |
+| `provider`          | `auto`    | `auto` \| `firecrawl` \| `rss`                    |
 
 `GET /health` reports liveness and `credits_used_today`.
 
@@ -134,6 +181,8 @@ curl "http://localhost:8000/search?q=openai&output=searchapi"     # SearchApi sh
 | `FIRECRAWL_PROXY`                | `stealth` | Firecrawl proxy mode                 |
 | `CACHE_TTL_SECONDS`              | `600`     | Feed cache TTL                       |
 | `FIRECRAWL_DAILY_CREDIT_CEILING` | `400`     | Hard daily cap on Firecrawl credits  |
+| `RSS_FALLBACK_ENABLED`           | `true`    | Use RSS when Firecrawl errors        |
+| `RSS_TIMEOUT_SECONDS`            | `15`      | HTTP timeout for the RSS fetch       |
 
 ## Parity notes & caveats
 
