@@ -9,8 +9,9 @@ from urllib.parse import urlencode
 from fastapi import FastAPI, Query
 from fastapi.responses import JSONResponse
 
-from . import filters, normalize, resolve, serpapi
+from . import filters, normalize, resolve, rss_client, serpapi
 from .cache import CreditCeilingExceeded, cache_get, cache_key, cache_set, credit_meter
+from .config import get_settings
 from .firecrawl_client import FirecrawlError, build_news_url, scrape_html
 from .models import (
     NewsResponse,
@@ -60,6 +61,10 @@ def search(
     num: int = Query(10, ge=1, le=100),
     output: str = Query("serpapi", description="serpapi | searchapi"),
     no_cache: bool = Query(False),
+    provider: str = Query(
+        "auto",
+        description="auto | firecrawl | rss. `auto` uses Firecrawl with RSS fallback when Firecrawl errors.",
+    ),
 ):
     started = time.perf_counter()
     created_at = _now()
@@ -102,11 +107,19 @@ def search(
             )
         return JSONResponse(body.model_dump(exclude_none=True), status_code=status_code)
 
+    settings = get_settings()
+    if provider not in {"auto", "firecrawl", "rss"}:
+        return _error(f"unknown provider '{provider}'", 400)
+    if provider == "firecrawl" and not settings.firecrawl_api_key:
+        return _error("firecrawl provider requested but FIRECRAWL_API_KEY is not set", 400)
+    rss_applicable = engine in {"search", "headlines", "topic"}
+
     fkey = cache_key(
         {
             "q": effective_q, "gl": gl, "hl": hl, "engine": engine,
             "topic_token": topic_token, "publication_token": publication_token,
             "story_token": story_token, "section_token": section_token,
+            "provider": provider,
         }
     )
     cached_feed = None if no_cache else cache_get(fkey)
@@ -116,27 +129,70 @@ def search(
         feed = [ParsedItem(**d) for d in cached_feed["items"]]
         mode = cached_feed["mode"]
         menu = cached_feed.get("menu", [])
+        provider_used = cached_feed.get("provider", "firecrawl")
         from_cache = True
     else:
         country = (gl or "US").upper()
-        try:
-            t0 = time.perf_counter()
-            html = scrape_html(
-                url, country=country, languages=[f"{hl or 'en'}-{country}"],
-                mobile=(device == "mobile"),
-            )
-            request_time = round(time.perf_counter() - t0, 3)
-            t1 = time.perf_counter()
-            feed, mode = parse(html, url)
-            menu = parse_menu(html)
-            parsing_time = round(time.perf_counter() - t1, 3)
-        except CreditCeilingExceeded as exc:
-            return _error(str(exc), 429)
-        except FirecrawlError as exc:
-            return _error(str(exc), 502)
+        provider_used = "firecrawl"
+        firecrawl_err: Optional[str] = None
+
+        if provider != "rss" and settings.firecrawl_api_key:
+            try:
+                t0 = time.perf_counter()
+                html = scrape_html(
+                    url, country=country, languages=[f"{hl or 'en'}-{country}"],
+                    mobile=(device == "mobile"),
+                )
+                request_time = round(time.perf_counter() - t0, 3)
+                t1 = time.perf_counter()
+                feed, mode = parse(html, url)
+                menu = parse_menu(html)
+                parsing_time = round(time.perf_counter() - t1, 3)
+            except CreditCeilingExceeded as exc:
+                if provider == "firecrawl" or not (settings.rss_fallback_enabled and rss_applicable):
+                    return _error(str(exc), 429)
+                firecrawl_err = str(exc)
+            except FirecrawlError as exc:
+                if provider == "firecrawl" or not (settings.rss_fallback_enabled and rss_applicable):
+                    return _error(str(exc), 502)
+                firecrawl_err = str(exc)
+        else:
+            firecrawl_err = "firecrawl skipped" if provider == "rss" else "no FIRECRAWL_API_KEY"
+
+        if firecrawl_err is not None:
+            if not rss_applicable:
+                return _error(
+                    f"firecrawl failed and RSS does not support this surface: {firecrawl_err}",
+                    502,
+                )
+            try:
+                t0 = time.perf_counter()
+                feed, _ = rss_client.fetch_rss(
+                    q=effective_q, gl=gl, hl=hl,
+                    topic_token=topic_token,
+                    publication_token=publication_token,
+                    story_token=story_token,
+                    section_token=section_token,
+                    timeout=settings.rss_timeout_seconds,
+                )
+                request_time = round(time.perf_counter() - t0, 3)
+            except rss_client.RssNotApplicable as exc:
+                return _error(str(exc), 400)
+            except rss_client.RssError as exc:
+                return _error(
+                    f"both providers failed (firecrawl: {firecrawl_err}; rss: {exc})",
+                    502,
+                )
+            mode = None  # RSS is deterministic, neither 'selectors' nor 'llm'
+            menu = []
+            provider_used = "rss"
+
         cache_set(
             fkey,
-            {"mode": mode, "menu": menu, "items": [it.model_dump() for it in feed]},
+            {
+                "mode": mode, "menu": menu, "provider": provider_used,
+                "items": [it.model_dump() for it in feed],
+            },
         )
         from_cache = False
 
@@ -176,6 +232,7 @@ def search(
             request_time_taken=request_time, parsing_time_taken=parsing_time,
             total_time_taken=round(time.perf_counter() - started, 3),
             request_url=url, parse_mode=mode, cached=from_cache,
+            provider=provider_used,
         )
         resp = normalize.build_response(
             page_items=page_items, top_stories=resolved_top, params=params,
@@ -203,6 +260,7 @@ def search(
         id=search_id, status="Success", created_at=created_at, processed_at=_now(),
         total_time_taken=round(time.perf_counter() - started, 3),
         google_news_url=url, parse_mode=mode, cached=from_cache,
+        provider=provider_used,
     )
     resp = serpapi.build_response(
         page_items=page_items, menu_links=menu_links, params=params,

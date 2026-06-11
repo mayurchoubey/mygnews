@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss xmlns:media="http://search.yahoo.com/mrss/" version="2.0">
+  <channel>
+    <generator>NFE/5.0</generator>
+    <title>"artificial intelligence" - Google News</title>
+    <link>https://news.google.com/search?q=%22artificial+intelligence%22&amp;hl=en-US&amp;gl=US&amp;ceid=US:en</link>
+    <language>en</language>
+    <webMaster>news-webmaster@google.com</webMaster>
+    <copyright>2026 Google Inc.</copyright>
+    <lastBuildDate>Thu, 11 Jun 2026 09:30:00 GMT</lastBuildDate>
+    <description>Google News</description>
+    <item>
+      <title>Anthropic ships Claude Opus 4.8 with longer context - The Verge</title>
+      <link>https://news.google.com/rss/articles/CBMiQWh0dHBzOi8vd3d3LnRoZXZlcmdlLmNvbS8yMDI2LzYvMTAvY2xhdWRlLW9wdXMtNC04LWxhdW5jaC8yMDAwMDA?oc=5</link>
+      <guid isPermaLink="false">CBMiQWh0dHBzOi8vd3d3LnRoZXZlcmdlLmNvbS8yMDI2</guid>
+      <pubDate>Wed, 10 Jun 2026 14:21:00 GMT</pubDate>
+      <description>&lt;a href="https://news.google.com/rss/articles/CBMiQWh0dHBzOi8vd3d3" target="_blank"&gt;Anthropic ships Claude Opus 4.8 with longer context&lt;/a&gt;&amp;nbsp;&amp;nbsp;&lt;font color="#6f6f6f"&gt;The Verge&lt;/font&gt;</description>
+      <source url="https://www.theverge.com">The Verge</source>
+    </item>
+    <item>
+      <title>OpenAI rolls back agent mode after misbehavior - Reuters</title>
+      <link>https://news.google.com/rss/articles/CBMiSGh0dHBzOi8vd3d3LnJldXRlcnMuY29tL3RlY2gvb3BlbmFpLWFnZW50LW1vZGUtcm9sbGJhY2stMjAyNjA2MTAv?oc=5</link>
+      <guid isPermaLink="false">CBMiSGh0dHBzOi8vd3d3LnJldXRlcnM</guid>
+      <pubDate>Wed, 10 Jun 2026 10:45:00 GMT</pubDate>
+      <description>&lt;a href="https://news.google.com/rss/articles/Reuters" target="_blank"&gt;OpenAI rolls back agent mode after misbehavior&lt;/a&gt;&amp;nbsp;&amp;nbsp;&lt;font color="#6f6f6f"&gt;Reuters&lt;/font&gt;</description>
+      <source url="https://www.reuters.com">Reuters</source>
+    </item>
+    <item>
+      <title>EU AI Act phase 2 enforcement begins - Financial Times</title>
+      <link>https://news.google.com/rss/articles/CBMiPmh0dHBzOi8vd3d3LmZ0LmNvbS9jb250ZW50L2V1LWFpLWFjdC1waGFzZS0yLTIwMjYwNjA5?oc=5</link>
+      <guid isPermaLink="false">CBMiPmh0dHBzOi8vd3d3LmZ0LmNvbQ</guid>
+      <pubDate>Tue, 09 Jun 2026 08:00:00 GMT</pubDate>
+      <description>&lt;a href="https://news.google.com/rss/articles/FT" target="_blank"&gt;EU AI Act phase 2 enforcement begins&lt;/a&gt;&amp;nbsp;&amp;nbsp;&lt;font color="#6f6f6f"&gt;Financial Times&lt;/font&gt;</description>
+      <source url="https://www.ft.com">Financial Times</source>
+    </item>
+  </channel>
+</rss>
